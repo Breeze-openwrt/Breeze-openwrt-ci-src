@@ -560,6 +560,8 @@ jobs:
           echo "CONFIG_DEVEL=y" >> .config
           echo "CONFIG_CCACHE=y" >> .config
           make defconfig
+          # 🔍 观测：defconfig 之后 sing-box / libcronet 的真实取值（定位 libcronet 为何仍被编译）
+          grep -E "SING_BOX|libcronet|^CONFIG_PACKAGE_sing-box" .config || true
           # ⏱️【耗时分解】编译前后打时间戳，直接写进日志和 Job Summary，
           #    以后不用再翻 6000 行日志去倒推「这次到底快了多少」。
           _t0=$(date +%s)
@@ -594,6 +596,8 @@ jobs:
           echo "CONFIG_DEVEL=y" >> .config
           echo "CONFIG_CCACHE=y" >> .config
           make defconfig
+          # 🔍 观测：defconfig 之后 sing-box / libcronet 的真实取值（定位 libcronet 为何仍被编译）
+          grep -E "SING_BOX|libcronet|^CONFIG_PACKAGE_sing-box" .config || true
           # ⏱️【耗时分解】编译前后打时间戳，直接写进日志和 Job Summary，
           #    以后不用再翻 6000 行日志去倒推「这次到底快了多少」。
           _t0=$(date +%s)
