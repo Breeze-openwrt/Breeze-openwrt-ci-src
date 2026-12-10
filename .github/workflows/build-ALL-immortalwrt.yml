@@ -386,6 +386,19 @@ jobs:
           fi
 
       # ================== 👇 核心高能区域：买菜洗菜环节 ==================
+      - name: Restore Go build cache # 🐹 Go 编译缓存（mihomo / sing-box / yq 共用一份）
+        # 🛡️ 只缓存 GOCACHE(tmp/go-build)，【不缓存】GOMODCACHE(dl/go-mod-cache)。
+        #    实测教训：把 dl/go-mod-cache 一起缓存后，Go 看到模块目录已存在就不再解压，
+        #    而缓存里的模块文件不全，导致 yq 报
+        #      open ../../../../../dl/go-mod-cache/...: no such file or directory
+        #    模块下载交给 make download，每轮重新解压才是对的。
+        #    GOCACHE 内容寻址：键 = 源码 + 参数 + 工具链 + 架构 + 依赖哈希，多包共用安全。
+        if: github.event_name != 'schedule'
+        timeout-minutes: 15 # 🛡️ 恢复超时就放弃，别卡住整轮
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ env.WORK_DIR }}/openwrt/tmp/go-build
+          key: ${{ runner.os }}-ubuntu-26.04-openwrt-go-build-latest
       - name: 📊 Audit cache usage (GitHub 10GB 仓储上限监控)
         # 🛡️ 监控仓储占用，避免触发 GitHub 的 LRU 驱逐。
         # GitHub 限制（docs.github.com/actions/reference/workflows-and-actions/dependency-caching）：
@@ -918,6 +931,24 @@ jobs:
           # 👑 赐名 latest，独霸云端，天下仅此一份！
           key: ${{ runner.os }}-ubuntu-26.04-openwrt-ccache-latest
 
+      - name: 🧹 Rebuild Go Cache Throne # 🧹 先删旧条目，固定 key 才能被覆盖写入
+        if: success() && github.event_name != 'schedule'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "📊 [保存前] Go build cache 体积："
+          du -sh ${{ env.WORK_DIR }}/openwrt/tmp/go-build 2>/dev/null || true
+          gh api -X GET "/repos/${{ github.repository }}/actions/caches?key=${{ runner.os }}-ubuntu-26.04-openwrt-go-build-latest" \
+            | jq -r '.actions_caches[].id' \
+            | xargs -r -I {} gh api -X DELETE "/repos/${{ github.repository }}/actions/caches/{}" || true
+
+      - name: Save Go build cache # 💾 保存 Go 编译缓存（仅 GOCACHE）
+        if: success() && github.event_name != 'schedule'
+        timeout-minutes: 15
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ env.WORK_DIR }}/openwrt/tmp/go-build
+          key: ${{ runner.os }}-ubuntu-26.04-openwrt-go-build-latest
       - name: Delete workflow runs # 🧹 清理流水线死尸记录 (高并发阵列版)
         # ✨ 性能狂魔合并发包术：将系统 API 请求数量暴降 99%！
         env:
